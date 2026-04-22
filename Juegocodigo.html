@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LectoJuegos</title>
+  <style>
+    :root {
+      --bg: linear-gradient(135deg, #E0F7FA, #BBDEFB);
+      --card: #FFFFFF; --primary: #4ECDC4; --secondary: #FF6B6B; --accent: #FFE66D;
+      --success: #2ECC71; --error: #E74C3C; --dark: #2C3E50;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); height: 100vh; overflow: hidden;
+      display: flex; justify-content: center; align-items: center;
+      padding: 1rem;
+    }
+    .screen {
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      width: 100%; max-width: 900px; text-align: center; animation: fadeIn 0.4s ease;
+    }
+    .screen.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    @keyframes pop { 0% { transform: scale(0.8); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+    @keyframes confetti { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(-80px) rotate(180deg); opacity: 0; } }
+
+    .mascot { font-size: 5rem; animation: float 3s infinite ease-in-out; margin-bottom: 0.5rem; }
+    h1 { font-size: 2rem; color: var(--dark); margin-bottom: 0.3rem; }
+
+    /* MENÚ ICONOS */
+    .menu-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1.2rem; width: 100%; max-width: 600px; margin: 1.5rem 0;
+    }
+    .menu-card {
+      background: var(--card); border-radius: 24px; padding: 1.8rem 1rem;
+      display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+      cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.1); transition: 0.2s;
+      border: 3px solid transparent;
+    }
+    .menu-card:hover, .menu-card:active { transform: scale(1.03); border-color: var(--primary); }
+    .menu-icon { font-size: 3.5rem; }
+    .menu-label { font-size: 1.1rem; font-weight: bold; color: var(--dark); }
+
+    /* ÁREA DE JUEGO */
+    .game-header { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 500px; margin-bottom: 1rem; }
+    .back-btn { background: var(--card); border: none; padding: 0.6rem; border-radius: 50%; cursor: pointer; font-size: 1.4rem; box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+    .progress-bar { width: 100%; max-width: 400px; height: 8px; background: #ddd; border-radius: 4px; margin: 0.5rem 0; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.4s; }
+    .feedback { height: 24px; font-weight: bold; margin: 0.8rem 0; color: var(--dark); }
+
+    .game-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; width: 100%; max-width: 500px; }
+    
+    /* CARTAS VOCABULARIO/PALABRAS */
+    .option-card {
+      background: var(--card); border-radius: 18px; padding: 1.2rem; min-width: 120px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: 0.2s;
+      border: 3px solid transparent; aspect-ratio: 1/1.1;
+    }
+    .option-card:hover { transform: scale(1.02); }
+    .option-card .emoji { font-size: 3rem; margin-bottom: 0.4rem; }
+    .option-card .text { font-size: 1.4rem; font-weight: bold; color: var(--dark); }
+    .option-card.correct { background: var(--success); color: white; border-color: var(--success); animation: pop 0.4s; }
+    .option-card.correct .text { color: white; }
+    .option-card.wrong { background: var(--error); color: rgb(11, 181, 211); border-color: var(--error); animation: shake 0.4s; }
+
+    /* MEMORIA */
+    .mem-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; width: 100%; max-width: 400px; }
+    .mem-card {
+      aspect-ratio: 1; background: var(--primary); border-radius: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; font-size: 2.2rem;
+      color: rgb(245, 165, 165); transition: 0.25s; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    .mem-card.flipped { background: rgb(4, 20, 71); transform: scale(0.95); }
+    .mem-card.matched { background: var(--success); color: rgb(5, 79, 218); opacity: 0.8; pointer-events: none; }
+
+    .stars-row { display: flex; gap: 6px; margin: 0.8rem 0; }
+    .star { font-size: 1.6rem; opacity: 0.3; transition: 0.3s; }
+    .star.earned { opacity: 1; animation: pop 0.3s; }
+
+    .mute-btn { position: absolute; top: 1rem; right: 1rem; background: rgba(197, 63, 224, 0.8); border: none; padding: 0.6rem; border-radius: 50%; cursor: pointer; font-size: 1.3rem; z-index: 10; }
+    .confetti { position: absolute; width: 10px; height: 10px; border-radius: 2px; animation: confetti 0.8s forwards; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <button id="muteBtn" class="mute-btn" onclick="toggleMute()">🔊</button>
+
+  <!-- BIENVENIDA -->
+  <div id="welcomeScreen" class="screen active">
+    <div class="mascot">🐻</div>
+    <h1>LectoJuegos</h1>
+    <div id="welcomeText" style="font-size:1.3rem; color:#555; margin: 0.5rem 0 1.5rem;"></div>
+    <button style="background:var(--secondary); color:rgb(100, 68, 68); border:none; padding:0.9rem 2.2rem; border-radius:50px; font-size:1.2rem; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.15);" onclick="goToMenu()">👉 JUGAR</button>
+  </div>
+
+  <!-- MENÚ -->
+  <div id="menuScreen" class="screen">
+    <h1>¿Qué quieres hacer?</h1>
+    <div class="stars-row" id="menuStars"></div>
+    <div class="menu-grid">
+      <div class="menu-card" onclick="startGame('vocales')">
+        <div class="menu-icon">🔤</div><div class="menu-label">Vocales</div>
+      </div>
+      <div class="menu-card" onclick="startGame('palabras')">
+        <div class="menu-icon">📖</div><div class="menu-label">Palabras</div>
+      </div>
+      <div class="menu-card" onclick="startGame('animales')">
+        <div class="menu-icon">🐾</div><div class="menu-label">Animales</div>
+      </div>
+      <div class="menu-card" onclick="startGame('memoria')">
+        <div class="menu-icon">🧠</div><div class="menu-label">Memoria</div>
+      </div>
+    </div>
+    <div style="margin-top:1rem; color:#666;">⭐ <span id="totalStars">0</span></div>
+  </div>
+
+  <!-- JUEGO -->
+  <div id="gameScreen" class="screen">
+    <div class="game-header">
+      <button class="back-btn" onclick="goToMenu()">⬅️</button>
+      <div id="gameTitle" style="font-weight:bold; color:var(--dark);"></div>
+      <div style="width:36px;"></div>
+    </div>
+    <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+    <div id="gameContainer" class="game-container"></div>
+    <div id="feedback" class="feedback"></div>
+  </div>
+
+  <script>
+    // ===== ESTADO =====
+    const state = {
+      stars: parseInt(localStorage.getItem('lj_stars')) || 0,
+      game: null, round: 0, target: '', muted: localStorage.getItem('lj_mute')==='true',
+      mem: { cards:[], flipped:[], matched:[], lock:false }
+    };
+
+    // ===== AUDIO/VOZ =====
+    const ac = new (window.AudioContext||window.webkitAudioContext)();
+    const tone = (f,t,d,v=0.08) => {
+      if(state.muted) return;
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=t; o.frequency.value=f;
+      g.gain.setValueAtTime(v, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+d);
+      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+d);
+    };
+    const snd = {
+      click: ()=>tone(600,'sine',0.1),
+      ok: ()=>[523.25,659.25,783.99].forEach((f,i)=>setTimeout(()=>tone(f,'sine',0.2,0.1),i*90)),
+      err: ()=>tone(180,'sawtooth',0.15,0.06)
+    };
+    const speak = txt => {
+      if(state.muted || !speechSynthesis) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang='es-ES'; u.rate=0.95; u.pitch=1.05;
+      speechSynthesis.speak(u);
+    };
+
+    // ===== NAVEGACIÓN =====
+    const show = id => {
+      document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      snd.click();
+    };
+    window.goToMenu = () => {
+      state.game=null; state.mem={cards:[],flipped:[],matched:[],lock:false};
+      show('menuScreen'); updateStars(); speak('Menú principal');
+    };
+
+    // ===== ESTRELLAS =====
+    const addStar = () => { state.stars++; localStorage.setItem('lj_stars', state.stars); snd.ok(); speak('¡Muy bien!'); confetti(); };
+    const updateStars = () => {
+      document.getElementById('totalStars').textContent = state.stars;
+      const c = document.getElementById('menuStars'); c.innerHTML = '';
+      for(let i=0;i<Math.min(state.stars,12);i++) {
+        const s=document.createElement('span'); s.className='star earned'; s.textContent='⭐'; c.appendChild(s);
+      }
+    };
+
+    // ===== BIENVENIDA =====
+    const typeText = (el,txt,sp=65) => {
+      el.textContent=''; let i=0;
+      const t=setInterval(()=>{el.textContent+=txt.charAt(i); if(++i>=txt.length) clearInterval(t);}, sp);
+    };
+    window.onload = () => {
+      document.getElementById('muteBtn').textContent = state.muted?'🔇':'🔊';
+      typeText(document.getElementById('welcomeText'), '¡Hola! ¿Listo para jugar?');
+      setTimeout(()=>speak('¡Hola amigo! Bienvenido a LectoJuegos'), 1000);
+    };
+    window.toggleMute = () => {
+      state.muted=!state.muted; localStorage.setItem('lj_mute', state.muted);
+      document.getElementById('muteBtn').textContent=state.muted?'🔇':'🔊';
+    };
+
+    // ===== CONFETTI =====
+    const confetti = () => {
+      if(state.muted) return;
+      const colors=['#FF6B6B','#4ECDC4','#FFE66D','#2ECC71'];
+      for(let i=0;i<12;i++){
+        const c=document.createElement('div'); c.className='confetti';
+        c.style.left=`${Math.random()*80+10}%`; c.style.top=`50%`;
+        c.style.background=colors[i%4]; c.style.transform=`rotate(${Math.random()*360}deg)`;
+        document.body.appendChild(c); setTimeout(()=>c.remove(), 800);
+      }
+    };
+
+    // ===== MOTOR DE JUEGOS =====
+    window.startGame = type => {
+      state.game=type; state.round=0;
+      show('gameScreen');
+      document.getElementById('progressFill').style.width='0%';
+      document.getElementById('feedback').textContent='';
+      const cont = document.getElementById('gameContainer'); cont.innerHTML='';
+
+      if(type==='vocales') initVocales();
+      else if(type==='palabras') initPalabras();
+      else if(type==='animales') initAnimales();
+      else if(type==='memoria') initMemoria();
+    };
+
+    // 1️⃣ VOCALES
+    const initVocales = () => {
+      document.getElementById('gameTitle').textContent='🔤 Toca la letra';
+      const v=['A','E','I','O','U'];
+      state.target=v[Math.floor(Math.random()*v.length)];
+      speak('Busca la ' + state.target);
+      
+      const cont=document.getElementById('gameContainer');
+      cont.innerHTML='<div class="game-container"></div>';
+      const grid=cont.firstChild;
+      const cards=[...v,'A'].sort(()=>Math.random()-0.5);
+      cards.forEach(l=>{
+        const c=document.createElement('div'); c.className='option-card';
+        c.innerHTML=`<div class="text" style="font-size:2.5rem;">${l}</div>`;
+        c.onclick=()=>{ snd.click(); if(l===state.target) { c.classList.add('correct'); document.getElementById('feedback').textContent='✅ ¡Correcto!'; addStar(); document.getElementById('progressFill').style.width='100%'; setTimeout(initVocales,1300); } else { c.classList.add('wrong'); document.getElementById('feedback').textContent='❌ Otra vez'; snd.err(); speak('No es esa'); setTimeout(()=>{c.classList.remove('wrong'); document.getElementById('feedback').textContent='';},500); } };
+        grid.appendChild(c);
+      });
+    };
+
+    // 2️⃣ PALABRAS
+    const words=[
+      {e:'🐱', w:'GATO', opts:['GATO','PERRO','PATO']},
+      {e:'☀️', w:'SOL', opts:['SOL','SAL','SIL']},
+      {e:'🏠', w:'CASA', opts:['CASA','MASA','TASA']},
+      {e:'🌙', w:'LUNA', opts:['LUNA','LANA','LUPE']},
+      {e:'🐶', w:'PERRO', opts:['PERRO','GATO','TORO']},
+      {e:'🐟', w:'PEZ', opts:['PEZ','PAZ','LUZ']}
+    ];
+    const initPalabras = () => {
+      document.getElementById('gameTitle').textContent='📖 ¿Qué es?';
+      const w=words[Math.floor(Math.random()*words.length)];
+      speak('¿Qué ves aquí?');
+      
+      const cont=document.getElementById('gameContainer');
+      cont.innerHTML=`<div style="font-size:5rem; margin-bottom:1rem;">${w.e}</div><div class="game-container"></div>`;
+      const grid=cont.lastChild;
+      w.opts.sort(()=>Math.random()-0.5);
+      w.opts.forEach(o=>{
+        const c=document.createElement('div'); c.className='option-card';
+        c.innerHTML=`<div class="text">${o}</div>`;
+        c.onclick=()=>{ snd.click(); if(o===w.w) { c.classList.add('correct'); document.getElementById('feedback').textContent='✅ ¡Sí!'; addStar(); document.getElementById('progressFill').style.width='100%'; setTimeout(initPalabras,1300); } else { c.classList.add('wrong'); document.getElementById('feedback').textContent='❌ Prueba otro'; snd.err(); speak('No es ese'); setTimeout(()=>{c.classList.remove('wrong'); document.getElementById('feedback').textContent='';},500); } };
+        grid.appendChild(c);
+      });
+    };
+
+    // 3️⃣ ANIMALES (SONIDOS)
+    const animals=[
+      {e:'🐄', sound:'muuu', name:'vaca'},
+      {e:'🐕', sound:'guau guau', name:'perro'},
+      {e:'🐈', sound:'miau', name:'gato'},
+      {e:'🐖', sound:'oinc oinc', name:'cerdo'},
+      {e:'🐑', sound:'bee', name:'oveja'},
+      {e:'🐓', sound:'quiquiriquí', name:'gallo'}
+    ];
+    const initAnimales = () => {
+      document.getElementById('gameTitle').textContent='🐾 ¿Quién hace este sonido?';
+      const target=animals[Math.floor(Math.random()*animals.length)];
+      speak('Escucha... ¿quién hace ' + target.sound + '?');
+      setTimeout(()=>speak(target.sound), 800);
+      
+      const cont=document.getElementById('gameContainer');
+      cont.innerHTML='<div class="game-container"></div>';
+      const grid=cont.firstChild;
+      const pool=[target, ...animals.filter(a=>a.name!==target.name).sort(()=>Math.random()-0.5).slice(0,3)].sort(()=>Math.random()-0.5);
+      pool.forEach(a=>{
+        const c=document.createElement('div'); c.className='option-card';
+        c.innerHTML=`<div class="emoji">${a.e}</div><div class="text">${a.name}</div>`;
+        c.onclick=()=>{ snd.click(); if(a.name===target.name) { c.classList.add('correct'); document.getElementById('feedback').textContent='✅ ¡Correcto!'; addStar(); document.getElementById('progressFill').style.width='100%'; setTimeout(initAnimales,1300); } else { c.classList.add('wrong'); document.getElementById('feedback').textContent='❌ Ese no es'; snd.err(); speak('Ese no hace ese sonido'); setTimeout(()=>{c.classList.remove('wrong'); document.getElementById('feedback').textContent='';},500); } };
+        grid.appendChild(c);
+      });
+    };
+
+    // 4️⃣ MEMORIA
+    const initMemoria = () => {
+      document.getElementById('gameTitle').textContent='🧠 Encuentra parejas';
+      speak('Voltea y busca iguales');
+      const base=['A','A','E','E','I','I','O','O','U','U'];
+      base.sort(()=>Math.random()-0.5);
+      state.mem.cards=base; state.mem.flipped=[]; state.mem.matched=new Array(base.length).fill(false); state.mem.lock=false;
+      
+      const cont=document.getElementById('gameContainer');
+      cont.innerHTML='<div class="mem-grid"></div>';
+      const grid=cont.firstChild;
+      base.forEach((l,i)=>{
+        const c=document.createElement('div'); c.className='mem-card'; c.textContent='❓'; c.dataset.idx=i;
+        c.onclick=()=>flipMem(i,c,l);
+        grid.appendChild(c);
+      });
+    };
+    const flipMem=(idx,el,l)=>{
+      if(state.mem.lock||state.mem.flipped.includes(idx)||state.mem.matched[idx]) return;
+      snd.click(); el.classList.add('flipped'); el.textContent=l; state.mem.flipped.push(idx);
+      if(state.mem.flipped.length===2){
+        state.mem.lock=true;
+        const [i1,i2]=state.mem.flipped;
+        const c1=document.querySelectorAll('.mem-card')[i1], c2=document.querySelectorAll('.mem-card')[i2];
+        if(state.mem.cards[i1]===state.mem.cards[i2]){
+          setTimeout(()=>{
+            c1.classList.add('matched'); c2.classList.add('matched');
+            state.mem.matched[i1]=state.mem.matched[i2]=true;
+            state.mem.flipped=[]; state.mem.lock=false;
+            addStar(); speak('¡Encontraste!');
+            if(state.mem.matched.every(m=>m)) {
+              document.getElementById('feedback').textContent='🎉 ¡Juego terminado!';
+              confetti(); setTimeout(()=>goToMenu(), 1500);
+            }
+          },400);
+        } else {
+          setTimeout(()=>{
+            c1.classList.remove('flipped'); c1.textContent='❓';
+            c2.classList.remove('flipped'); c2.textContent='❓';
+            state.mem.flipped=[]; state.mem.lock=false;
+          },700);
+        }
+      }
+    };
+
+    // Desbloquear audio
+    document.addEventListener('click',()=>{if(ac.state==='suspended')ac.resume();},{once:true});
+  </script>
+</body>
+</html>
